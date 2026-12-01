@@ -1,0 +1,513 @@
+{
+  "info": {
+    "_postman_id": "c0d4c0a0-4f91-4b5c-a6d0-7e15e0b8f101",
+    "name": "MoneyMaker API",
+    "description": "Role-based MoneyMaker REST API flow. Run Health and npm run seed before the demo account requests. Tokens and IDs are captured into collection variables automatically. Socket.IO chat is documented in README.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api",
+      "type": "string"
+    },
+    {
+      "key": "studentToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "recruiterToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "opportunityId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "applicationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "noteId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/health",
+        "description": "Confirm the Express API is available."
+      }
+    },
+    {
+      "name": "Student login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "description": "Run npm run seed first. Saves studentToken for protected requests.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"student@moneymaker.local\",\n  \"password\": \"Student@12345\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.test('Student login succeeds', () => pm.response.to.have.status(200));",
+              "if (data.data?.token) pm.collectionVariables.set('studentToken', data.data.token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Browse opportunities",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/opportunities?page=1&limit=9&sort=newest",
+        "description": "Public list endpoint with pagination and sorting. Stores the first opportunity ID."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.test('Opportunity list succeeds', () => pm.response.to.have.status(200));",
+              "if (data.data?.items?.length) pm.collectionVariables.set('opportunityId', data.data.items[0]._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Save opportunity",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{studentToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/opportunities/{{opportunityId}}/save",
+        "description": "Toggle save state for the chosen opportunity."
+      }
+    },
+    {
+      "name": "Submit application",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{studentToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/applications",
+        "description": "Creates one application for the seeded opportunity. A duplicate application returns 409.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"opportunityId\": \"{{opportunityId}}\",\n  \"coverLetter\": \"I am interested in this opportunity and have relevant project experience.\",\n  \"resumeUrl\": \"https://example.com/resume.pdf\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.test('Application is created', () => pm.response.to.have.status(201));",
+              "if (data.data?.application?._id) pm.collectionVariables.set('applicationId', data.data.application._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "My applications",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{studentToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/applications/mine",
+        "description": ""
+      }
+    },
+    {
+      "name": "List private notes",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{studentToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/notes",
+        "description": "Lists notes owned by the signed-in student."
+      }
+    },
+    {
+      "name": "Create private note",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{studentToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Interview preparation\",\n  \"content\": \"Review JavaScript fundamentals and React component patterns.\",\n  \"pinned\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/notes",
+        "description": "Creates a private note and captures its ID."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.test('Note is created', () => pm.response.to.have.status(201));",
+              "if (data.data?.note?._id) pm.collectionVariables.set('noteId', data.data.note._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update private note",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{studentToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pinned\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/notes/{{noteId}}"
+      }
+    },
+    {
+      "name": "Delete private note",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{studentToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/notes/{{noteId}}"
+      }
+    },
+    {
+      "name": "Student chat history",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{studentToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/chat/{{applicationId}}/messages",
+        "description": "Returns saved messages for the application conversation."
+      }
+    },
+    {
+      "name": "Recruiter login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "description": "Run npm run seed first.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"recruiter@moneymaker.local\",\n  \"password\": \"Recruiter@12345\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.test('Recruiter login succeeds', () => pm.response.to.have.status(200));",
+              "if (data.data?.token) pm.collectionVariables.set('recruiterToken', data.data.token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "My listings",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{recruiterToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/opportunities/mine",
+        "description": "Load the signed-in recruiter's listings without overwriting the opportunity selected in the student application flow."
+      }
+    },
+    {
+      "name": "View applicants",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{recruiterToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/applications/opportunity/{{opportunityId}}",
+        "description": "Stores first application ID if a candidate has applied."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.test('Applicants endpoint responds', () => pm.response.to.have.status(200));",
+              "if (data.data?.items?.length) pm.collectionVariables.set('applicationId', data.data.items[0]._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update application status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{recruiterToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/applications/{{applicationId}}/status",
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"Under review\",\n  \"statusNote\": \"Application is being reviewed.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Recruiter dashboard",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{recruiterToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/dashboard/summary",
+        "description": ""
+      }
+    },
+    {
+      "name": "Admin login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "description": "Run npm run seed first.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@moneymaker.local\",\n  \"password\": \"Admin@12345\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.test('Admin login succeeds', () => pm.response.to.have.status(200));",
+              "if (data.data?.token) pm.collectionVariables.set('adminToken', data.data.token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin user directory",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/admin/users",
+        "description": ""
+      }
+    },
+    {
+      "name": "Admin dashboard",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/dashboard/summary",
+        "description": ""
+      }
+    }
+  ]
+}
